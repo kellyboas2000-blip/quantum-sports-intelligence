@@ -20,6 +20,22 @@ def _af_rows(payload):
         out.append({"provider":"api-football","provider_fixture_id":str(f["id"]),"competition_id":str(l["id"]),"competition_name":l["name"],"country":l.get("country"),"season":str(l.get("season","")),"kickoff":f["date"],"home_team":t["home"]["name"],"away_team":t["away"]["name"],"status":(f.get("status") or {}).get("short","NS"),"home_score":g.get("home"),"away_score":g.get("away"),"raw":item})
     return out
 
+
+def _af_fetch_pages(params,max_pages=5,timeout=60):
+    key=os.getenv("API_FOOTBALL_KEY")
+    if not key: return []
+    headers={"x-apisports-key":key}
+    out=[]
+    for page in range(1,max(1,min(max_pages,20))+1):
+        response=requests.get(f"{BASE_AF}/fixtures",params={**params,"page":page},headers=headers,timeout=timeout)
+        response.raise_for_status()
+        payload=response.json()
+        out.extend(payload.get("response",[]))
+        paging=payload.get("paging") or {}
+        total=int(paging.get("total",1))
+        if page>=total or not payload.get("response"): break
+    return out
+
 def fetch_fixtures():
     now=datetime.now(timezone.utc).date()
     start=now.isoformat(); end=(now+timedelta(days=int(os.getenv("QSI_FIXTURE_LOOKAHEAD_DAYS","7")))).isoformat()
@@ -32,7 +48,7 @@ def fetch_fixtures():
     af=os.getenv("API_FOOTBALL_KEY")
     if af:
         try:
-            r=requests.get(f"{BASE_AF}/fixtures",params={"from":start,"to":end},headers={"x-apisports-key":af},timeout=60); r.raise_for_status(); out+=_af_rows(r.json())
+            items=_af_fetch_pages({"from":start,"to":end},max_pages=int(os.getenv("QSI_API_FOOTBALL_MAX_PAGES","5")),timeout=60); out+=_af_rows({"response":items})
         except Exception as e: print("API-Football fixtures:",e)
     return out
 
