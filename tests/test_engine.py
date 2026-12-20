@@ -17,3 +17,15 @@ def test_elo_returns_team_ratings():
     rows=[{"match_date":"2026-01-01","home_team":"A","away_team":"B","home_goals":2,"away_goals":0}]
     ratings=elo_ratings(rows)
     assert ratings["A"]>ratings["B"]
+
+def test_multinomial_model_trains_and_predicts():
+    from qsi.ml import train_model,predict_outcome
+    rows=[]
+    for i in range(180):
+        home="A" if i%2==0 else "B"
+        away="B" if home=="A" else "A"
+        rows.append({"match_date":f"2025-{(i//28)+1:02d}-{(i%28)+1:02d}","home_team":home,"away_team":away,"home_goals":2 if home=="A" else 0,"away_goals":0 if home=="A" else 2})
+    result=train_model(rows)
+    assert result and result["validation_samples"]>0
+    pred=predict_outcome(rows,"A","B",result["parameters"])
+    assert abs(sum(pred.values())-1)<0.001
