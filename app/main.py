@@ -72,3 +72,31 @@ def forecast(req: ForecastRequest) -> dict[str, Any]:
 @app.get("/",response_class=HTMLResponse)
 def dashboard() -> str:
     return (ROOT/"static"/"index.html").read_text(encoding="utf-8")
+
+@app.get("/api/performance")
+def performance():
+    try:
+        rows=select("forecasts",{"select":"probabilities,top_scores,actual_home_goals,actual_away_goals,settled","settled":"eq.true","limit":"2000"})
+        if not rows: return {"settled_matches":0,"accuracy_1x2":None,"brier_1x2":None,"exact_score_hit_rate":None}
+        correct=0; brier=0.0; exact=0
+        for row in rows:
+            hg=row.get("actual_home_goals"); ag=row.get("actual_away_goals")
+            if hg is None or ag is None: continue
+            actual="home_win" if hg>ag else "draw" if hg==ag else "away_win"
+            probs=row.get("probabilities") or {}
+            correct+=max(probs,key=probs.get)==actual if probs else False
+            brier+=sum((float(probs.get(k,0))-(1.0 if k==actual else 0.0))**2 for k in ("home_win","draw","away_win"))/3
+            scores=row.get("top_scores") or []
+            if scores and max(scores,key=lambda x:x.get("probability",0)).get("score")==f"{hg}-{ag}": exact+=1
+        n=len(rows)
+        return {"settled_matches":n,"accuracy_1x2":round(correct/n,4),"brier_1x2":round(brier/n,4),"exact_score_hit_rate":round(exact/n,4)}
+    except Exception as e:
+        raise HTTPException(503,"Performance data unavailable: "+str(e))
+
+@app.get("/api/training/latest")
+def latest_training():
+    try:
+        rows=select("training_runs",{"select":"model_version,training_samples,validation_samples,metrics,created_at","order":"created_at.desc","limit":"1"})
+        return rows[0] if rows else {"status":"not_trained","reason":"Import at least 100 historical matches and wait for the Monday training cycle."}
+    except Exception as e:
+        raise HTTPException(503,"Training metrics unavailable: "+str(e))
