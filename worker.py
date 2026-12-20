@@ -13,9 +13,9 @@ def run_cycle():
     history_rows=fetch_history()
     if fixtures: upsert("fixtures",fixtures,"provider,provider_fixture_id")
     if history_rows: upsert("historical_matches",history_rows,"provider,source_id")
-    completed=[{"fixture_key":str(x["provider"])+":"+str(x["provider_fixture_id"]),"home_goals":x["home_score"],"away_goals":x["away_score"]} for x in fixtures if x["status"] in ("FINISHED","AWARDED","FT","AET","PEN") and x["home_score"] is not None and x["away_score"] is not None]
+    completed=[{"fixture_key":str(x["provider"])+":"+str(x["source_id"]),"home_goals":x["home_goals"],"away_goals":x["away_goals"]} for x in history_rows if x.get("home_goals") is not None and x.get("away_goals") is not None]
     settled=upsert("settlements",completed) if completed else 0
-    history=select("historical_matches",{"select":"match_date,home_team,away_team,home_goals,away_goals","order":"match_date.desc","limit":"10000"})
+    history=sorted(select("historical_matches",{"select":"match_date,home_team,away_team,home_goals,away_goals","order":"match_date.asc","limit":"10000"}),key=lambda x:x["match_date"])
     ratings=elo_ratings(history) if history else {}
     try: trained_model=load_latest_model()
     except Exception as e: print("trained model unavailable:",e); trained_model=None
