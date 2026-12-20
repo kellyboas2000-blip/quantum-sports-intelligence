@@ -1,9 +1,11 @@
 """Scheduled QSI ingestion, model inference, research and settlement."""
 import os
+from datetime import datetime,timezone
 from qsi.providers import fetch_fixtures,fetch_history,fetch_gemini_research
 from qsi.store import upsert,select
 from qsi.engine import fit_team_rates,forecast,elo_ratings,MODEL_VERSION
 from qsi.timesfm import predict_goal_trend
+from qsi.train import run_backtest
 
 def run_cycle():
     fixtures=fetch_fixtures()
@@ -32,4 +34,5 @@ def run_cycle():
             note=fetch_gemini_research(f["home_team"],f["away_team"],f["kickoff"])
             if note and note["summary"]:
                 upsert("research_notes",[{"fixture_key":key,"summary":note["summary"],"citations":note["citations"],"provider":"gemini"}]); researched+=1
-    return {"fixtures_ingested":len(fixtures),"historical_results_ingested":len(history_rows),"forecasts_saved":saved,"forecasts_skipped_insufficient_history":skipped,"research_notes":researched,"historical_rows_available":len(history)}
+    backtest=run_backtest() if datetime.now(timezone.utc).weekday()==0 else {"status":"skipped","reason":"weekly Monday run"}
+    return {"fixtures_ingested":len(fixtures),"historical_results_ingested":len(history_rows),"forecasts_saved":saved,"forecasts_skipped_insufficient_history":skipped,"research_notes":researched,"historical_rows_available":len(history),"weekly_backtest":backtest}
