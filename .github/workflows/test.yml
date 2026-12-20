@@ -1,4 +1,4 @@
-name: QSI checks v2
+name: QSI checks v3
 on:
   push:
     branches: [main]
