@@ -37,8 +37,8 @@ def elo_ratings(matches: Iterable[dict], k: float=20.0):
     ratings=defaultdict(lambda:1500.0)
     for m in sorted(matches,key=lambda x:x["match_date"]):
         h,a=m["home_team"],m["away_team"]
-        rh,ra=ratings[h],ratings[a]+55
-        expected=1/(1+10**((ra-rh)/400))
+        rh,ra=ratings[h],ratings[a]
+        expected=1/(1+10**((ra-(rh+55))/400))
         hg,ag=int(m["home_goals"]),int(m["away_goals"])
         actual=1 if hg>ag else .5 if hg==ag else 0
         margin=max(1,abs(hg-ag))
