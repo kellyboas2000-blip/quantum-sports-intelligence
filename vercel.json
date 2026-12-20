@@ -16,10 +16,6 @@
     {
       "path": "/api/cron/run",
       "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/train",
-      "schedule": "0 7 * * 1"
     }
   ]
 }
