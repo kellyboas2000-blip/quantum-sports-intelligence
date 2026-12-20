@@ -20,7 +20,7 @@ button{margin-top:18px;padding:13px 20px;border:0;border-radius:9px;background:#
 <label>Home expected goals<input id="hg" type="number" min=".05" max="6" step=".05" value="1.55"></label>
 <label>Away expected goals<input id="ag" type="number" min=".05" max="6" step=".05" value="1.10"></label>
 </div><button onclick="runForecast()">Calculate probabilities</button><div id="result"></div></section>
-<section class="panel"><h2>Upcoming global fixtures</h2><div id="fixtures" class="muted">Loading fixture feed…</div></section><section class="panel"><h2>Saved model forecasts</h2><div id="forecasts" class="muted">Loading predictions…</div><button onclick="refreshFeeds()">Refresh feeds</button></section><section class="panel"><h2>System integrations</h2><div id="status" class="muted">Checking services…</div></section><p class="muted">Research prototype. Estimates are uncertain and are not betting advice or guaranteed outcomes.</p></main>
+<section class="panel"><h2>Upcoming global fixtures</h2><div id="fixtures" class="muted">Loading fixture feed…</div></section><section class="panel"><h2>Saved model forecasts</h2><div id="forecasts" class="muted">Loading predictions…</div><button onclick="refreshFeeds()">Refresh feeds</button></section><section class="panel"><h2>System integrations</h2><div id="status" class="muted">Checking services…</div></section><section class="panel"><h2>Model performance</h2><div id="performance" class="muted">Loading validation metrics…</div></section><section class="panel"><h2>Training status</h2><div id="training" class="muted">Checking trained model…</div></section><p class="muted">Research prototype. Estimates are uncertain and are not betting advice or guaranteed outcomes.</p></main>
 <script>
 async function runForecast(){const out=document.getElementById('result');out.textContent='Calculating…';
 try{const r=await fetch('/api/forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({home_team:home.value,away_team:away.value,home_expected_goals:Number(hg.value),away_expected_goals:Number(ag.value)})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');
@@ -30,13 +30,13 @@ out.innerHTML='<h3>'+d.home_team+' vs '+d.away_team+'</h3><b>1X2 probabilities</
 async function refreshFeeds(){
  const f=document.getElementById('fixtures'),p=document.getElementById('forecasts'),s=document.getElementById('status');
  try{
-  const [fr,pr,sr]=await Promise.all([fetch('/api/fixtures'),fetch('/api/forecasts'),fetch('/api/status')]);
-  if(!fr.ok||!pr.ok||!sr.ok) throw Error('Database is not connected or feed has not run yet');
-  const [fd,pd,sd]=await Promise.all([fr.json(),pr.json(),sr.json()]);
+  const [fr,pr,sr,vr,tr]=await Promise.all([fetch('/api/fixtures'),fetch('/api/forecasts'),fetch('/api/status'),fetch('/api/performance'),fetch('/api/training/latest')]);
+  if(!fr.ok||!pr.ok||!sr.ok||!vr.ok||!tr.ok) throw Error('Database is not connected or feed has not run yet');
+  const [fd,pd,sd,vd,td]=await Promise.all([fr.json(),pr.json(),sr.json(),vr.json(),tr.json()]);
   f.innerHTML=fd.length?fd.map(x=>'<div style="padding:9px 0;border-bottom:1px solid #293956"><b>'+x.home_team+' vs '+x.away_team+'</b><br>'+new Date(x.kickoff).toLocaleString()+' · '+(x.competition_name||'Competition')+' · '+x.provider+'</div>').join(''):'No fixtures stored yet. Connect a football data provider and run the scheduled job.';
   p.innerHTML=pd.length?pd.map(x=>'<div style="padding:9px 0;border-bottom:1px solid #293956"><b>'+x.home_team+' vs '+x.away_team+'</b><br>1X2: '+(100*x.probabilities.home_win).toFixed(1)+'% / '+(100*x.probabilities.draw).toFixed(1)+'% / '+(100*x.probabilities.away_win).toFixed(1)+'% · '+x.model_version+'<br>Scores: '+x.top_scores.map(z=>z.score).join(', ')+'</div>').join(''):'No forecasts saved yet.';
-  s.textContent=Object.entries(sd).filter(([k,v])=>typeof v==='boolean').map(([k,v])=>k.replaceAll('_',' ')+': '+(v?'connected':'needs configuration')).join(' · ')+' · '+sd.scheduler;
- }catch(e){f.textContent=e.message;p.textContent='Prediction feed unavailable until database write credentials and provider keys are configured.';s.textContent='Some integrations are awaiting configuration.'}
+  s.textContent=Object.entries(sd).filter(([k,v])=>typeof v==='boolean').map(([k,v])=>k.replaceAll('_',' ')+': '+(v?'connected':'needs configuration')).join(' · ')+' · '+sd.scheduler;\n document.getElementById('performance').textContent=vd.settled_matches?('Settled matches: '+vd.settled_matches+' · 1X2 accuracy: '+(vd.accuracy_1x2*100).toFixed(1)+'% · Brier: '+vd.brier_1x2+' · Top-score hit rate: '+(vd.exact_score_hit_rate*100).toFixed(1)+'%'):'No settled forecasts yet; performance will appear after result ingestion.';\n document.getElementById('training').textContent=td.model_version?td.model_version+' · trained on '+td.training_samples+' matches · validation '+td.validation_samples+' · metrics '+JSON.stringify(td.metrics):td.reason||td.status;
+ }catch(e){f.textContent=e.message;p.textContent='Prediction feed unavailable until database write credentials and provider keys are configured.';s.textContent='Some integrations are awaiting configuration.';document.getElementById('performance').textContent='Performance metrics unavailable.';document.getElementById('training').textContent='Training metrics unavailable.'}
 }
 refreshFeeds();
 </script></body></html>
