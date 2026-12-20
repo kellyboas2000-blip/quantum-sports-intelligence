@@ -34,7 +34,7 @@ Optional:
 
 Provider keys have not been supplied yet, so live fixture ingestion and Gemini research remain inactive until configured. A TimesFM endpoint also needs to be deployed and configured separately.
 
-## Historical CSV import
+## Activate the external integrations\n\nThe production project already has Supabase connection settings and a generated protected worker secret. Add your own provider credentials as **Sensitive** Vercel Production environment variables, then redeploy:\n\n- `API_FOOTBALL_KEY` for broad fixture and recent-results ingestion (recommended).\n- `FOOTBALL_DATA_TOKEN` as an additional/alternative provider.\n- `GEMINI_API_KEY` for Google Search-grounded team-news research.\n- `QSI_TIMESFM_URL` and `QSI_TIMESFM_TOKEN` after deploying the standalone service in `timesfm-service/`.\n\nThe TimesFM service uses the open Apache-2.0 TimesFM 2.5 checkpoint. TimesFM 3.0 downloaded/self-hosted weights have separate non-commercial restrictions; use authorized Google Cloud services for production/commercial 3.0. TimesFM is only logged as an experimental contribution until it demonstrates measurable out-of-sample benefit.\n\n## Historical CSV import
 Use the protected endpoint `POST /api/admin/import-history` with header `Authorization: Bearer <CRON_SECRET>` and a CSV body. Required columns:
 `date,home_team,away_team,home_goals,away_goals`
 Optional: `id,competition,country,season`.
