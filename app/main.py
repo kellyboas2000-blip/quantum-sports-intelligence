@@ -32,7 +32,7 @@ def status():
       "api_football_configured":bool(os.getenv("API_FOOTBALL_KEY")),
       "football_data_configured":bool(os.getenv("FOOTBALL_DATA_TOKEN")),
       "gemini_research_configured":bool(os.getenv("GEMINI_API_KEY")),
-      "timesfm_endpoint_configured":bool(os.getenv("QSI_TIMESFM_URL")),
+      "timesfm_endpoint_configured":bool(os.getenv("QSI_TIMESFM_URL")),\n      "cron_configured":bool(os.getenv("CRON_SECRET")),
       "scheduler":"Vercel Cron daily at 06:00 UTC (plan permitting)"}
 
 @app.get("/api/fixtures")
