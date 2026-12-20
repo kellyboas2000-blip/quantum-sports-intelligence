@@ -61,19 +61,23 @@ def fetch_history():
 def fetch_gemini_research(home,away,fixture_date):
     key=os.getenv("GEMINI_API_KEY")
     if not key: return None
+    model=os.getenv("GEMINI_MODEL","gemini-2.5-flash")
+    prompt=(f"Research {home} vs {away}, scheduled {fixture_date}. Use Google Search grounding. "
+      "Summarize recent verifiable injuries, suspensions, rotation, schedule congestion and team news. "
+      "Distinguish confirmed facts from uncertainty. Do not invent lineups or statistics.")
     try:
-        from google import genai
-        from google.genai import types
-        client=genai.Client(api_key=key)
-        prompt=(f"Research {home} vs {away}, scheduled {fixture_date}. Use Google Search grounding. "
-          "Summarize recent verifiable injuries, suspensions, rotation, schedule congestion and team news. "
-          "Distinguish confirmed facts from uncertainty. Do not invent lineups or statistics.")
-        response=client.models.generate_content(model=os.getenv("GEMINI_MODEL","gemini-2.5-flash"),contents=prompt,config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
-        citations=[]; candidates=getattr(response,"candidates",[]) or []
-        metadata=getattr(candidates[0],"grounding_metadata",None) if candidates else None
-        for c in (getattr(metadata,"grounding_chunks",None) or []):
-            web=getattr(c,"web",None)
-            if web and getattr(web,"uri",None): citations.append({"title":getattr(web,"title","Source"),"url":web.uri})
-        return {"summary":response.text or "","citations":citations}
+        url=f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        payload={"contents":[{"role":"user","parts":[{"text":prompt}]}],"tools":[{"google_search":{}}],"generationConfig":{"temperature":0.2}}
+        r=requests.post(url,params={"key":key},json=payload,timeout=60); r.raise_for_status()
+        data=r.json(); candidates=data.get("candidates",[])
+        if not candidates: return None
+        parts=(candidates[0].get("content") or {}).get("parts",[])
+        summary="\n".join(p.get("text","") for p in parts if p.get("text"))
+        grounding=candidates[0].get("groundingMetadata") or {}
+        citations=[]
+        for chunk in grounding.get("groundingChunks",[]):
+            web=chunk.get("web") or {}
+            if web.get("uri"): citations.append({"title":web.get("title","Source"),"url":web["uri"]})
+        return {"summary":summary,"citations":citations}
     except Exception as e:
         print("Gemini research unavailable:",e); return None
