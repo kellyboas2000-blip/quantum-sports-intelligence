@@ -69,8 +69,8 @@ def fetch_history():
             cursor=stop+timedelta(days=1)
     if af:
         try:
-            r=requests.get(f"{BASE_AF}/fixtures",params={"from":start,"to":end},headers={"x-apisports-key":af},timeout=90); r.raise_for_status()
-            out.extend(x for x in _af_rows(r.json()) if x["status"] in ("FT","AET","PEN") and x["home_score"] is not None and x["away_score"] is not None)
+            items=_af_fetch_pages({"from":start,"to":end},max_pages=int(os.getenv("QSI_API_FOOTBALL_MAX_PAGES","5")),timeout=90)
+            out.extend(x for x in _af_rows({"response":items}) if x["status"] in ("FT","AET","PEN") and x["home_score"] is not None and x["away_score"] is not None)
         except Exception as e: print("API-Football history:",e)
     return [{"provider":x["provider"],"source_id":x["provider_fixture_id"],"competition_name":x["competition_name"],"country":x["country"],"season":x["season"],"match_date":x["kickoff"],"home_team":x["home_team"],"away_team":x["away_team"],"home_goals":x["home_score"],"away_goals":x["away_score"],"raw":x["raw"]} for x in out]
 
