@@ -13,6 +13,8 @@ def run_cycle():
     history_rows=fetch_history()
     if fixtures: upsert("fixtures",fixtures,"provider,provider_fixture_id")
     if history_rows: upsert("historical_matches",history_rows,"provider,source_id")
+    completed=[{"fixture_key":str(x["provider"])+":"+str(x["provider_fixture_id"]),"home_goals":x["home_score"],"away_goals":x["away_score"]} for x in fixtures if x["status"] in ("FINISHED","AWARDED","FT","AET","PEN") and x["home_score"] is not None and x["away_score"] is not None]
+    settled=upsert("settlements",completed) if completed else 0
     history=select("historical_matches",{"select":"match_date,home_team,away_team,home_goals,away_goals","order":"match_date.desc","limit":"10000"})
     ratings=elo_ratings(history) if history else {}
     try: trained_model=load_latest_model()
@@ -42,4 +44,4 @@ def run_cycle():
             if note and note["summary"]:
                 upsert("research_notes",[{"fixture_key":key,"summary":note["summary"],"citations":note["citations"],"provider":"gemini"}]); researched+=1
     backtest=run_backtest() if datetime.now(timezone.utc).weekday()==0 else {"status":"skipped","reason":"weekly Monday run"}
-    return {"fixtures_ingested":len(fixtures),"historical_results_ingested":len(history_rows),"forecasts_saved":saved,"forecasts_skipped_insufficient_history":skipped,"research_notes":researched,"historical_rows_available":len(history),"weekly_backtest":backtest}
+    return {"fixtures_ingested":len(fixtures),"forecasts_settled":settled,"historical_results_ingested":len(history_rows),"forecasts_saved":saved,"forecasts_skipped_insufficient_history":skipped,"research_notes":researched,"historical_rows_available":len(history),"weekly_backtest":backtest}
