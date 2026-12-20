@@ -21,4 +21,6 @@ def upsert(table,rows,on_conflict=None):
         return [_rpc("qsi_save_forecast",{"p_row":row}) for row in rows]
     if table=="research_notes":
         return [_rpc("qsi_log_research",{"p_row":row}) for row in rows]
+    if table=="training_runs":
+        return [_rpc("qsi_save_training",{"p_row":row}) for row in rows]
     raise ValueError("Unsupported protected QSI write table: "+table)
